@@ -2,8 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
 import '../../providers/language_provider.dart';
 import '../../providers/theme_provider.dart';
-import '../../models/para.dart';
-import '../../models/surah.dart';
+import '../../services/quran_metadata_service.dart';
 import '../../core/constants/app_strings.dart';
 
 import '../../core/theme/app_theme.dart';
@@ -15,7 +14,6 @@ import '../../widgets/cards/surah_card.dart';
 import '../../widgets/drawer/app_drawer.dart';
 import '../../widgets/app_bar/custom_app_bar.dart';
 import '../quran/quran_reader_screen.dart';
-import '../../services/quran_database_service.dart';
 
 /// Home screen - matching UI design exactly with theme support
 class HomeScreen extends StatefulWidget {
@@ -192,52 +190,22 @@ class _HomeScreenState extends State<HomeScreen> {
         _selectedTabIndex == 0
             ? SliverList(
                 delegate: SliverChildBuilderDelegate((context, index) {
-                  final para = Para.allParas[index];
+                  final metadataService = QuranMetadataService();
+                  final juz = metadataService.allJuzs[index];
                   return Container(
                     color: preset.surface,
                     child: RepaintBoundary(
                       child: ParaCard(
-                        para: para,
+                        juz: juz,
                         onTap: () {
-                          final dbService = QuranDatabaseService();
-                          final startPage = dbService.getPageForPara(
-                            para.number,
-                          );
-                          Navigator.of(context).push(
-                            MaterialPageRoute(
-                              builder: (context) => QuranReaderScreen(
-                                initialPage: startPage,
-                                surahName: para.nameEnglish,
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  );
-                }, childCount: Para.allParas.length),
-              )
-            : SliverList(
-                delegate: SliverChildBuilderDelegate((context, index) {
-                  final surah = Surah.allSurahs[index];
-                  return Container(
-                    color: preset.surface,
-                    child: RepaintBoundary(
-                      child: SurahCard(
-                        surah: surah,
-                        onTap: () async {
-                          final dbService = QuranDatabaseService();
-                          await dbService.initialize();
-                          final startPage = await dbService.getPageForSurah(
-                            surah.number,
-                          );
                           if (context.mounted) {
                             Navigator.of(context).push(
                               MaterialPageRoute(
                                 builder: (context) => QuranReaderScreen(
-                                  initialPage: startPage ?? 1,
-                                  initialSurah: surah.number,
-                                  surahName: surah.nameTransliteration,
+                                  initialPage: juz.startPage,
+                                  surahName: juz.nameEnglish,
+                                  highlightSurah: juz.startSurah,
+                                  highlightAyah: juz.startAyah,
                                 ),
                               ),
                             );
@@ -246,7 +214,36 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                     ),
                   );
-                }, childCount: Surah.allSurahs.length),
+                }, childCount: QuranMetadataService().allJuzs.length),
+              )
+            : SliverList(
+                delegate: SliverChildBuilderDelegate((context, index) {
+                  final metadataService = QuranMetadataService();
+                  final surah = metadataService.allSurahs[index];
+                  return Container(
+                    color: preset.surface,
+                    child: RepaintBoundary(
+                      child: SurahCard(
+                        surah: surah,
+                        onTap: () {
+                          if (context.mounted) {
+                            Navigator.of(context).push(
+                              MaterialPageRoute(
+                                builder: (context) => QuranReaderScreen(
+                                  initialPage: surah.startPage,
+                                  initialSurah: surah.number,
+                                  surahName: surah.nameTransliteration,
+                                  highlightSurah: surah.number,
+                                  highlightAyah: 1,
+                                ),
+                              ),
+                            );
+                          }
+                        },
+                      ),
+                    ),
+                  );
+                }, childCount: QuranMetadataService().allSurahs.length),
               ),
 
         // Bottom padding

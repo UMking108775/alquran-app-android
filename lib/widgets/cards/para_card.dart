@@ -1,14 +1,14 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../models/para.dart';
+import '../../models/quran_navigation_models.dart';
 import '../../providers/theme_provider.dart';
 
-/// Para card with theme support
+/// Para card with theme support - uses JuzInfo from QuranMetadataService
 class ParaCard extends StatelessWidget {
-  final Para para;
+  final JuzInfo juz;
   final VoidCallback onTap;
 
-  const ParaCard({super.key, required this.para, required this.onTap});
+  const ParaCard({super.key, required this.juz, required this.onTap});
 
   @override
   Widget build(BuildContext context) {
@@ -41,7 +41,7 @@ class ParaCard extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      para.nameEnglish,
+                      juz.nameEnglish,
                       style: TextStyle(
                         fontSize: 16,
                         fontWeight: FontWeight.w600,
@@ -50,7 +50,7 @@ class ParaCard extends StatelessWidget {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      'Verses ${para.verseCount}',
+                      'Verses ${juz.verseCount}',
                       style: TextStyle(
                         fontSize: 13,
                         color: preset.textSecondary,
@@ -64,12 +64,12 @@ class ParaCard extends StatelessWidget {
                 width: 80,
                 height: 35,
                 child: Image.asset(
-                  para.imagePath,
+                  juz.imagePath,
                   fit: BoxFit.contain,
                   color: preset.primary,
                   errorBuilder: (context, error, stackTrace) {
                     return Text(
-                      para.nameArabic,
+                      juz.nameArabic,
                       style: TextStyle(
                         fontFamily: 'Kitab',
                         fontSize: 16,
@@ -83,7 +83,7 @@ class ParaCard extends StatelessWidget {
               const SizedBox(width: 12),
               // Number
               Text(
-                para.number.toString().padLeft(2, '0'),
+                juz.number.toString().padLeft(2, '0'),
                 style: TextStyle(
                   fontSize: 15,
                   fontWeight: FontWeight.w500,

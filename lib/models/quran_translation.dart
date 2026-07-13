@@ -26,14 +26,58 @@ class QuranTranslation {
   });
 
   factory QuranTranslation.fromJson(Map<String, dynamic> json) {
+    String langCode = json['language'] ?? '';
     return QuranTranslation(
       identifier: json['identifier'] ?? '',
       name: json['name'] ?? '',
       englishName: json['englishName'] ?? '',
-      language: json['language'] ?? '',
-      languageName: json['language'] ?? '',
+      language: langCode,
+      languageName: _getLanguageName(langCode),
       source: TranslationSource.online,
     );
+  }
+
+  static String _getLanguageName(String code) {
+    switch (code.toLowerCase()) {
+      case 'en':
+        return 'English';
+      case 'ur':
+        return 'Urdu';
+      case 'bn':
+        return 'Bengali';
+      case 'id':
+        return 'Indonesian';
+      case 'ru':
+        return 'Russian';
+      case 'tr':
+        return 'Turkish';
+      case 'fr':
+        return 'French';
+      case 'es':
+        return 'Spanish';
+      case 'de':
+        return 'German';
+      case 'it':
+        return 'Italian';
+      case 'zh':
+        return 'Chinese';
+      case 'fa':
+        return 'Persian';
+      case 'ar':
+        return 'Arabic';
+      case 'hi':
+        return 'Hindi';
+      case 'ms':
+        return 'Malay';
+      case 'ps':
+        return 'Pashto';
+      case 'ku':
+        return 'Kurdish';
+      case 'nl':
+        return 'Dutch';
+      default:
+        return code;
+    }
   }
 
   factory QuranTranslation.fromApiJson(Map<String, dynamic> json) =>

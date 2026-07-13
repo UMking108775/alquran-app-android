@@ -1,11 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:provider/provider.dart';
-import '../../models/surah.dart';
+import '../../models/quran_navigation_models.dart';
 import '../../providers/theme_provider.dart';
 
-/// Surah card with theme support
+/// Surah card with theme support - uses SurahInfo from QuranMetadataService
 class SurahCard extends StatelessWidget {
-  final Surah surah;
+  final SurahInfo surah;
   final VoidCallback onTap;
 
   const SurahCard({super.key, required this.surah, required this.onTap});

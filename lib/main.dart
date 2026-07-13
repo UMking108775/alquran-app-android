@@ -4,10 +4,14 @@ import 'package:provider/provider.dart';
 import 'providers/theme_provider.dart';
 import 'providers/language_provider.dart';
 import 'providers/quran_settings_provider.dart';
+import 'services/quran_metadata_service.dart';
 import 'app.dart';
 
-void main() {
+void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+
+  // Initialize Quran metadata service (loads surah/juz data)
+  await QuranMetadataService().initialize();
 
   // Enable fullscreen immersive mode - hide system navigation and status bar
   SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);

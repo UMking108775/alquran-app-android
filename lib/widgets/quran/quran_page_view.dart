@@ -5,6 +5,9 @@ import '../../services/quran_database_service.dart';
 import '../../models/quran_page_info.dart';
 import '../../models/quran_script_config.dart';
 import '../../services/translation_service.dart';
+import '../../services/script_download_service.dart';
+import '../../providers/quran_settings_provider.dart';
+
 import 'themed_script_image.dart';
 
 /// Widget for displaying a single Quran page with ayah highlighting
@@ -37,10 +40,43 @@ class _QuranPageViewState extends State<QuranPageView> {
   double _offsetX = 0.0;
   double _offsetY = 0.0;
 
+  // Image path management
+  String? _imagePath;
+  bool _isLocalFile = false;
+
   @override
   void initState() {
     super.initState();
     _loadPageData();
+    _loadImagePath();
+  }
+
+  Future<void> _loadImagePath() async {
+    final downloadService = ScriptDownloadService();
+    final pageNum = widget.pageNumber.toString().padLeft(3, '0');
+
+    // Check if script is downloaded
+    final pagesFolderPath = await downloadService.getPagesFolderPath(
+      widget.scriptType,
+    );
+
+    if (pagesFolderPath != null) {
+      // Use downloaded local file
+      if (mounted) {
+        setState(() {
+          _imagePath = '$pagesFolderPath/page$pageNum.png';
+          _isLocalFile = true;
+        });
+      }
+    } else {
+      // Fall back to asset (for backward compatibility)
+      if (mounted) {
+        setState(() {
+          _imagePath = '${widget.scriptType.pagesFolder}/page$pageNum.png';
+          _isLocalFile = false;
+        });
+      }
+    }
   }
 
   Future<void> _loadPageData() async {
@@ -60,11 +96,6 @@ class _QuranPageViewState extends State<QuranPageView> {
     if (mounted) {
       setState(() => _pageData = pageData);
     }
-  }
-
-  String get _imagePath {
-    final pageNum = widget.pageNumber.toString().padLeft(3, '0');
-    return '${widget.scriptType.pagesFolder}/page$pageNum.png';
   }
 
   void _onImageLayout(Size displaySize, Size containerSize) {
@@ -120,7 +151,25 @@ class _QuranPageViewState extends State<QuranPageView> {
   Future<String?> _fetchTranslation(int surah, int ayah) async {
     final service = TranslationService();
     final translationId = await service.getSelectedAyahTranslation();
-    return await service.getAyahTranslation(surah, ayah, translationId);
+    return await service.getAyahTranslationText(translationId, surah, ayah);
+  }
+
+  Future<String?> _fetchTafsir(int surah, int ayah) async {
+    final settings = Provider.of<QuranSettingsProvider>(context, listen: false);
+    final tafsirId = settings.selectedTafsirId;
+
+    if (tafsirId == null) return null;
+
+    final service = settings.tafsirService;
+    return await service.getTafsirForAyah(surah, ayah, tafsirId);
+  }
+
+  bool _isRtl(String text) {
+    if (text.isEmpty) return false;
+    final rtlRegex = RegExp(
+      r'[\u0600-\u06FF\u0750-\u077F\u08A0-\u08FF\uFB50-\uFDFF\uFE70-\uFEFF]',
+    );
+    return rtlRegex.hasMatch(text);
   }
 
   Future<void> _showAyahInfoModal(AyahGlyph ayah) async {
@@ -242,6 +291,51 @@ class _QuranPageViewState extends State<QuranPageView> {
                           );
                         },
                       ),
+
+                      // Tafsir
+                      FutureBuilder<String?>(
+                        future: _fetchTafsir(ayah.suraNumber, ayah.ayahNumber),
+                        builder: (context, snapshot) {
+                          if (snapshot.hasData && snapshot.data != null) {
+                            final tafsirText = snapshot.data!;
+                            final isTafsirRtl = _isRtl(tafsirText);
+
+                            return Column(
+                              children: [
+                                const SizedBox(height: 16),
+                                Divider(
+                                  color: preset.primary.withValues(alpha: 0.2),
+                                ),
+                                const SizedBox(height: 16),
+                                Text(
+                                  'Tafsir (Commentary)',
+                                  style: TextStyle(
+                                    color: preset.primary,
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.bold,
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  tafsirText,
+                                  textAlign: isTafsirRtl
+                                      ? TextAlign.right
+                                      : TextAlign.left,
+                                  textDirection: isTafsirRtl
+                                      ? TextDirection.rtl
+                                      : TextDirection.ltr,
+                                  style: TextStyle(
+                                    color: preset.textSecondary,
+                                    fontSize: 15,
+                                    height: 1.6,
+                                  ),
+                                ),
+                              ],
+                            );
+                          }
+                          return const SizedBox.shrink();
+                        },
+                      ),
                     ],
                   ),
                 ),
@@ -319,6 +413,11 @@ class _QuranPageViewState extends State<QuranPageView> {
     final themeProvider = Provider.of<ThemeProvider>(context);
     final preset = themeProvider.currentPreset;
 
+    // Show loading while image path is being determined
+    if (_imagePath == null) {
+      return Center(child: CircularProgressIndicator(color: preset.primary));
+    }
+
     return LayoutBuilder(
       builder: (context, constraints) {
         return GestureDetector(
@@ -330,9 +429,10 @@ class _QuranPageViewState extends State<QuranPageView> {
               // Page image
               Center(
                 child: ThemedScriptImage(
-                  imagePath: _imagePath,
+                  imagePath: _imagePath!,
                   scriptType: widget.scriptType,
                   isDarkMode: themeProvider.isDarkMode,
+                  isLocalFile: _isLocalFile,
                   fit: BoxFit.contain,
                   frameBuilder:
                       (context, child, frame, wasSynchronouslyLoaded) {

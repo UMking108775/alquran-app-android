@@ -14,11 +14,16 @@ class QuranAyahByAyahPage extends StatefulWidget {
   final QuranDatabaseService dbService;
   final AutoScrollController? autoScrollController;
 
+  final int? highlightSurah;
+  final int? highlightAyah;
+
   const QuranAyahByAyahPage({
     super.key,
     required this.pageNumber,
     required this.dbService,
     this.autoScrollController,
+    this.highlightSurah,
+    this.highlightAyah,
   });
 
   @override
@@ -30,6 +35,7 @@ class _QuranAyahByAyahPageState extends State<QuranAyahByAyahPage>
   late Future<List<AyahByAyahData>> _dataFuture;
   final ScrollController _scrollController = ScrollController();
   String? _currentTranslationId;
+  String? _currentTafsirId;
   Timer? _autoScrollTimer;
 
   @override
@@ -94,51 +100,34 @@ class _QuranAyahByAyahPageState extends State<QuranAyahByAyahPage>
     super.didChangeDependencies();
     final settings = Provider.of<QuranSettingsProvider>(context);
 
-    if (_currentTranslationId != settings.ayahTranslationId) {
+    if (_currentTranslationId != settings.ayahTranslationId ||
+        _currentTafsirId != settings.selectedTafsirId) {
       _currentTranslationId = settings.ayahTranslationId;
+      _currentTafsirId = settings.selectedTafsirId;
       _dataFuture = _loadPageData();
     }
   }
 
   Future<List<AyahByAyahData>> _loadPageData() async {
-    // 1. Get Page Info (glyphs) to know which ayahs are on this page
-    final pageData = await widget.dbService.getPageData(widget.pageNumber);
-    if (pageData.glyphs.isEmpty) return [];
+    // Use getAyahsForPage which works with bundled quran.ar.db
+    // This doesn't require downloaded scripts
+    final ayahs = await widget.dbService.getAyahsForPage(widget.pageNumber);
+    if (ayahs.isEmpty) return [];
 
-    // 2. Extract unique Surah/Ayah pairs
-    final uniqueAyahs = <String, Map<String, int>>{};
-    for (final glyph in pageData.glyphs) {
-      final key = '${glyph.suraNumber}:${glyph.ayahNumber}';
-      if (!uniqueAyahs.containsKey(key)) {
-        uniqueAyahs[key] = {
-          'surah': glyph.suraNumber,
-          'ayah': glyph.ayahNumber,
-        };
-      }
-    }
+    // Prepare translation service
+    final translationService = TranslationService();
+    // Prepare tafsir service
+    final tafsirService = settings.tafsirService;
 
-    // 3. Prepare Batch Keys
-    final keys = uniqueAyahs.values.toList();
-
-    // 4. Batch Load Arabic Text
-    final arabicTexts = await widget.dbService.getAyahTextForAyahs(keys);
-    final arabicTextMap = {
-      for (var t in arabicTexts) '${t.sura}:${t.ayah}': t.text,
-    };
-
-    // 5. Batch Load Translation
-    final translationService =
-        TranslationService(); // Helper to get translation text
-    final translationId = _currentTranslationId ?? 'ur.junagarhi'; // Default
+    final translationId = _currentTranslationId ?? 'ur.junagarhi';
+    final tafsirId = _currentTafsirId;
 
     final result = <AyahByAyahData>[];
 
-    for (final keyMap in keys) {
-      final s = keyMap['surah']!;
-      final a = keyMap['ayah']!;
-      final key = '$s:$a';
-
-      final arabic = arabicTextMap[key] ?? '';
+    for (final ayah in ayahs) {
+      final s = ayah.sura;
+      final a = ayah.ayah;
+      final arabic = ayah.text;
 
       // Fetch Translation
       String translation = '';
@@ -152,11 +141,25 @@ class _QuranAyahByAyahPageState extends State<QuranAyahByAyahPage>
         translation = 'Translation not available';
       }
 
-      result.add(AyahByAyahData(s, a, arabic, translation));
+      // Fetch Tafsir if enabled
+      String? tafsir;
+      if (tafsirId != null) {
+        try {
+          tafsir = await tafsirService.getTafsirForAyah(s, a, tafsirId);
+        } catch (e) {
+          debugPrint('Error fetching tafsir: $e');
+        }
+      }
+
+      result.add(AyahByAyahData(s, a, arabic, translation, tafsir));
     }
 
     return result;
   }
+
+  // Helper to access settings quickly
+  QuranSettingsProvider get settings =>
+      Provider.of<QuranSettingsProvider>(context, listen: false);
 
   @override
   Widget build(BuildContext context) {
@@ -193,12 +196,18 @@ class _QuranAyahByAyahPageState extends State<QuranAyahByAyahPage>
           itemCount: snapshot.data!.length,
           itemBuilder: (context, index) {
             final item = snapshot.data![index];
+            final isHighlight =
+                widget.highlightSurah == item.surah &&
+                widget.highlightAyah == item.ayah;
+
             return AyahByAyahItem(
               surah: item.surah,
               ayah: item.ayah,
               arabicText: item.arabicText,
               translation: item.translation,
               preset: preset,
+              isHighlight: isHighlight,
+              tafsir: item.tafsir,
             );
           },
         );
@@ -212,6 +221,13 @@ class AyahByAyahData {
   final int ayah;
   final String arabicText;
   final String translation;
+  final String? tafsir;
 
-  AyahByAyahData(this.surah, this.ayah, this.arabicText, this.translation);
+  AyahByAyahData(
+    this.surah,
+    this.ayah,
+    this.arabicText,
+    this.translation, [
+    this.tafsir,
+  ]);
 }

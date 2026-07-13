@@ -24,7 +24,12 @@ class QuranReaderScreen extends StatefulWidget {
     this.initialPage = 1,
     this.initialSurah,
     this.surahName,
+    this.highlightSurah,
+    this.highlightAyah,
   });
+
+  final int? highlightSurah;
+  final int? highlightAyah;
 
   @override
   State<QuranReaderScreen> createState() => _QuranReaderScreenState();
@@ -113,13 +118,18 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
   }
 
   Future<void> _updateCurrentSurah() async {
-    final pageData = await _dbService.getPageData(_currentPage);
-    if (pageData.glyphs.isNotEmpty) {
-      final surahNum = pageData.glyphs.first.suraNumber;
-      final name = _dbService.getSurahName(surahNum);
-      if (mounted) {
-        setState(() => _currentSurahName = name);
+    try {
+      final pageData = await _dbService.getPageData(_currentPage);
+      if (pageData.glyphs.isNotEmpty) {
+        final surahNum = pageData.glyphs.first.suraNumber;
+        final name = _dbService.getSurahName(surahNum);
+        if (mounted) {
+          setState(() => _currentSurahName = name);
+        }
       }
+    } catch (e) {
+      // Silently handle if script database not available
+      debugPrint('Could not get page data: $e');
     }
   }
 
@@ -187,7 +197,7 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
             onTap: _toggleControls,
             child: Stack(
               children: [
-                // Page View
+                // Page View for all view modes
                 PageView.builder(
                   controller: _pageController,
                   itemCount: activeScript.totalPages,
@@ -202,12 +212,24 @@ class _QuranReaderScreenState extends State<QuranReaderScreen> {
                         dbService: _dbService,
                         scriptType: activeScript,
                         autoScrollController: _autoScrollController,
+                        highlightSurah: pageNumber == widget.initialPage
+                            ? widget.highlightSurah
+                            : null,
+                        highlightAyah: pageNumber == widget.initialPage
+                            ? widget.highlightAyah
+                            : null,
                       );
                     } else if (activeViewMode == QuranViewMode.ayahByAyah) {
                       return QuranAyahByAyahPage(
                         pageNumber: pageNumber,
                         dbService: _dbService,
                         autoScrollController: _autoScrollController,
+                        highlightSurah: pageNumber == widget.initialPage
+                            ? widget.highlightSurah
+                            : null,
+                        highlightAyah: pageNumber == widget.initialPage
+                            ? widget.highlightAyah
+                            : null,
                       );
                     }
 

@@ -2,16 +2,21 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../models/quran_script_config.dart';
 import '../services/translation_service.dart';
+import '../services/script_download_service.dart';
+import '../services/tafsir_service.dart';
 
 /// Provider for managing Quran Reader settings and persistence
 class QuranSettingsProvider extends ChangeNotifier {
   final TranslationService _translationService = TranslationService();
+  final ScriptDownloadService _downloadService = ScriptDownloadService();
+  final TafsirService _tafsirService = TafsirService();
 
-  // State
-  QuranViewMode _viewMode = QuranViewMode.pageView;
+  // State - Default to ayahByAyah view
+  QuranViewMode _viewMode = QuranViewMode.ayahByAyah;
   QuranScriptType _scriptType = QuranScriptType.mushafMadani;
   String _wbwTranslationId = 'wbw_urdu';
   String _ayahTranslationId = 'ur.junagarhi';
+  String? _selectedTafsirId; // null means no tafsir selected
   bool _isLoaded = false;
 
   // Getters
@@ -19,7 +24,10 @@ class QuranSettingsProvider extends ChangeNotifier {
   QuranScriptType get scriptType => _scriptType;
   String get wbwTranslationId => _wbwTranslationId;
   String get ayahTranslationId => _ayahTranslationId;
+  String? get selectedTafsirId => _selectedTafsirId;
   bool get isLoaded => _isLoaded;
+  ScriptDownloadService get downloadService => _downloadService;
+  TafsirService get tafsirService => _tafsirService;
 
   // Constructor
   QuranSettingsProvider() {
@@ -34,8 +42,16 @@ class QuranSettingsProvider extends ChangeNotifier {
     if (viewModeStr != null) {
       _viewMode = QuranViewMode.values.firstWhere(
         (e) => e.name == viewModeStr,
-        orElse: () => QuranViewMode.pageView,
+        orElse: () => QuranViewMode.ayahByAyah,
       );
+    }
+
+    // If user selected pageView but no scripts are downloaded, fall back to ayahByAyah
+    if (_viewMode == QuranViewMode.pageView) {
+      final hasAnyScript = await _hasAnyDownloadedScript();
+      if (!hasAnyScript) {
+        _viewMode = QuranViewMode.ayahByAyah;
+      }
     }
 
     // Load Script Type
@@ -51,8 +67,21 @@ class QuranSettingsProvider extends ChangeNotifier {
     _wbwTranslationId = await _translationService.getSelectedWbwTranslation();
     _ayahTranslationId = await _translationService.getSelectedAyahTranslation();
 
+    // Load Tafsir
+    _selectedTafsirId = await _tafsirService.getSelectedTafsir();
+
     _isLoaded = true;
     notifyListeners();
+  }
+
+  /// Check if any script is downloaded
+  Future<bool> _hasAnyDownloadedScript() async {
+    for (final script in QuranScriptType.values) {
+      if (await _downloadService.isScriptDownloaded(script)) {
+        return true;
+      }
+    }
+    return false;
   }
 
   // Setters with Persistence
@@ -85,5 +114,12 @@ class QuranSettingsProvider extends ChangeNotifier {
     _ayahTranslationId = id;
     notifyListeners();
     await _translationService.setSelectedAyahTranslation(id);
+  }
+
+  Future<void> setSelectedTafsir(String? id) async {
+    if (_selectedTafsirId == id) return;
+    _selectedTafsirId = id;
+    notifyListeners();
+    await _tafsirService.setSelectedTafsir(id);
   }
 }

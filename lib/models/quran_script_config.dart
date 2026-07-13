@@ -71,6 +71,48 @@ extension QuranScriptTypeExtension on QuranScriptType {
     }
   }
 
+  /// Download size in MB
+  double get downloadSizeMB {
+    switch (this) {
+      case QuranScriptType.mushafMadani:
+        return 123.49;
+      case QuranScriptType.mushafClassic:
+        return 76.27;
+      case QuranScriptType.mushafTajweed:
+        return 85.0;
+      case QuranScriptType.indopak:
+        return 121.13;
+    }
+  }
+
+  /// R2 file name (URL encoded)
+  String get r2FileName {
+    switch (this) {
+      case QuranScriptType.mushafMadani:
+        return 'mushaf%20madani%20script.zip';
+      case QuranScriptType.mushafClassic:
+        return 'mushaf%20classic%20script.zip';
+      case QuranScriptType.mushafTajweed:
+        return 'mushaf%20tajweed%20script.zip';
+      case QuranScriptType.indopak:
+        return 'indopak%20script.zip';
+    }
+  }
+
+  /// Local folder name for downloaded script
+  String get localFolderName {
+    switch (this) {
+      case QuranScriptType.mushafMadani:
+        return 'mushaf_madani_script';
+      case QuranScriptType.mushafClassic:
+        return 'mushaf_classic_script';
+      case QuranScriptType.mushafTajweed:
+        return 'mushaf_tajweed_script';
+      case QuranScriptType.indopak:
+        return 'indopak_script';
+    }
+  }
+
   /// Image width for coordinate scaling
   int get imageWidth {
     switch (this) {
